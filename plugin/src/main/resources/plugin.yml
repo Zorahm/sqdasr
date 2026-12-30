@@ -1,0 +1,29 @@
+name: SqdASR
+version: '${version}'
+main: zorahm.sqdasr.plugin.SqdAsrPlugin
+api-version: '1.21'
+author: ZorahM
+description: Server-side speech-to-text (ASR) plugin for the sqdasr Minecraft client mod
+
+commands:
+  sqdasr:
+    description: Manage SqdASR server speech recognition and language settings
+    usage: /sqdasr <help|status|lang|reload>
+
+permissions:
+  sqdasr.use:
+    description: Allows using server-side speech-to-text recognition via the sqdasr client mod
+    default: true
+  sqdasr.bypass.cooldown:
+    description: Bypasses per-player dictation cooldown
+    default: op
+  sqdasr.admin:
+    description: Allows viewing ASR diagnostics and reloading plugin configuration
+    default: op
+  sqdasr.*:
+    description: Grants full access to SqdASR
+    default: op
+    children:
+      sqdasr.use: true
+      sqdasr.bypass.cooldown: true
+      sqdasr.admin: true

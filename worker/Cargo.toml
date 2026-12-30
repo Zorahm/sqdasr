@@ -1,0 +1,14 @@
+[package]
+name = "sqdasr-worker"
+version = "1.0.0"
+edition = "2024"
+description = "Local/server-side streaming ASR worker for sqdasr backed by TelegramMessenger/TinyASR"
+
+[dependencies]
+tinyasr = { path = "vendor/tinyasr" }
+flate2 = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

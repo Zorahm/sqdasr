@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "sqdasr",
+  "version": "${version}",
+  "name": "SqdASR",
+  "description": "Thin-client Minecraft voice-to-chat dictation mod with vanilla pixel-art UI, multiline editor with targeted redictation, real-time RMS equalizer, Opus streaming over Plugin Messaging, and Quick Dictate HUD.",
+  "authors": [
+    "ZorahM"
+  ],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/sqdasr/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      {
+        "adapter": "kotlin",
+        "value": "zorahm.sqdasr.mod.SqdAsrClientMod"
+      }
+    ]
+  },
+  "mixins": [
+    "sqdasr.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": "*",
+    "fabric-language-kotlin": ">=${fabric_kotlin_version}"
+  }
+}

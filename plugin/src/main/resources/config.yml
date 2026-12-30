@@ -1,0 +1,160 @@
+# ==============================================================================
+#  SqdASR Server Configuration (Paper 1.21+, Adventure MiniMessage)
+# ==============================================================================
+
+# Master switch for server-side speech recognition.
+# When false, connected clients receive disabled ServerConfig without chat spam.
+enabled: true
+
+# Active ASR provider: "tinyasr" | "openai-http" | "websocket"
+provider: "tinyasr"
+
+# Language policy advertised to clients and used as default for sessions.
+language:
+  default: "ru"
+  allow-player-override: true
+  available:
+    - "ru"
+    - "en"
+    - "uk"
+
+# Provider-specific settings.
+providers:
+  # Built-in native TinyASR worker (streaming INTERIM + full-context second-pass FINAL).
+  tinyasr:
+    host: "127.0.0.1"
+    port: 25599
+    # If true, the plugin starts and supervises sqdasr-worker automatically unless host:port is already listening.
+    auto-start: true
+    # Optional explicit path to sqdasr-worker(.exe). Leave empty to auto-detect in plugins/SqdASR/bin/.
+    worker-binary: ""
+    # Folder for model packs relative to plugins/SqdASR/ (or an absolute path).
+    models-dir: "models"
+    model-file: "en-ru-uk.tzf.gz"
+    vad-file: "silero_vad.onnx.gz"
+    threads: 4
+    beam: 4
+    connect-timeout-ms: 1500
+    finish-timeout-ms: 8000
+
+  # Universal OpenAI-compatible /v1/audio/transcriptions REST adapter
+  # (whisper.cpp server, faster-whisper-server, GigaAM HTTP wrappers, OpenAI API, etc.).
+  openai-http:
+    url: "http://127.0.0.1:8080/v1/audio/transcriptions"
+    api-key: ""
+    model: "whisper-1"
+    # Optional fixed language override; leave empty to use the player/server language.
+    language: ""
+    timeout-ms: 15000
+    send-hotwords-prompt: true
+
+  # Universal streaming WebSocket ASR adapter (external TinyASR, Vosk, Sherpa-ONNX workers).
+  websocket:
+    url: "ws://127.0.0.1:2700"
+    # Wire protocol: "generic-json" | "vosk" | "sherpa"
+    protocol: "generic-json"
+    api-key: ""
+    auth-header: "Authorization"
+    connect-timeout-ms: 3000
+    finish-timeout-ms: 8000
+
+# Server dictionary and post-processing pipeline applied to FINAL transcripts.
+dictionary:
+  # Append online player names to hotwords/context biasing passed to supporting providers.
+  include-online-players: true
+  max-hotwords: 48
+  hotwords:
+    - "TinyASR"
+    - "SqdASR"
+    - "Незер"
+    - "Энд"
+    - "Элитры"
+    - "Шалкер"
+  # Case-insensitive replacements applied in order.
+  # Each entry supports exact word/phrase matching (regex: false) or regular expressions (regex: true).
+  replacements:
+    - pattern: "тини аср"
+      replacement: "TinyASR"
+      regex: false
+    - pattern: "скд аср"
+      replacement: "SqdASR"
+      regex: false
+
+# Anti-flood, concurrency, and timeout guardrails.
+limits:
+  max-duration-seconds: 20
+  cooldown-seconds: 2.0
+  max-concurrent-sessions: 8
+  session-timeout-seconds: 30
+  max-audio-buffer-kb: 1024
+  max-packets-per-second: 80
+
+# Minimalist visual palette (single accent hex color + <white>, zero legacy § codes).
+style:
+  accent-color: "#F5B041"
+
+# Toggleable chat prefix: auto-prepended to single-line chat replies when enabled,
+# NEVER auto-prepended to multi-line blocks or ActionBar (also usable explicitly as {prefix}).
+prefix:
+  enabled: true
+  value: "<#F5B041>SqdASR</#F5B041> <white>»</white> "
+
+# All chat messages, multi-line blocks, and client tooltip error reasons (MiniMessage + {placeholders}).
+messages:
+  no-permission: "<white>Недостаточно прав для этого действия.</white>"
+  player-only: "<white>Эта команда доступна только игрокам.</white>"
+  unknown-subcommand: "<white>Неизвестная подкоманда. Открой <{accent}>/sqdasr help</{accent}>.</white>"
+
+  lang-override-disabled: "<white>Смена языка игроками отключена на этом сервере.</white>"
+  lang-usage: "<white>Использование: <{accent}>/sqdasr lang <код|auto></{accent}> (<{accent}>{languages}</{accent}>).</white>"
+  lang-invalid: "<white>Язык <{accent}>{lang}</{accent}> недоступен. Доступны: <{accent}>{languages}</{accent}> или <{accent}>auto</{accent}>.</white>"
+  lang-set: "<white>Язык распознавания установлен: <{accent}>{lang}</{accent}>.</white>"
+  lang-reset-auto: "<white>Язык распознавания сброшен на серверный (<{accent}>{default_lang}</{accent}>).</white>"
+
+  reloaded: "<white>Конфигурация перезагружена <{accent}>·</{accent}> провайдер <{accent}>{provider}</{accent}> (<{accent}>{ready}</{accent}>) <{accent}>·</{accent}> обновлено клиентов: <{accent}>{clients}</{accent}>.</white>"
+
+  status-ready-yes: "готов"
+  status-ready-no: "не готов"
+
+  # Multi-line blocks: 2-space indent, breathing room around sections, standalone optional {placeholders} skipped when empty.
+  help:
+    - ""
+    - "  <{accent}>SqdASR</{accent}> <white>· серверное распознавание речи</white>"
+    - ""
+    - "  <{accent}>/sqdasr help</{accent}> <white>· список команд</white>"
+    - "  <{accent}>/sqdasr lang <код|auto></{accent}> <white>· выбрать язык распознавания</white>"
+    - "{admin_help_status}"
+    - "{admin_help_reload}"
+    - ""
+
+  help-admin-status: "  <{accent}>/sqdasr status</{accent}> <white>· статус провайдера и статистика</white>"
+  help-admin-reload: "  <{accent}>/sqdasr reload</{accent}> <white>· перезагрузить конфиг и провайдер</white>"
+
+  status:
+    - ""
+    - "  <{accent}>SqdASR</{accent}> <white>· состояние сервера</white>"
+    - ""
+    - "  <white>Провайдер:</white> <{accent}>{provider}</{accent}> <white>·</white> <{accent}>{ready}</{accent}>"
+    - "{detail_line}"
+    - "  <white>Языки:</white> <{accent}>{default_lang}</{accent}> <white>· доступно:</white> <{accent}>{languages}</{accent}>"
+    - ""
+    - "  <white>Сессии:</white> <{accent}>{active_sessions}/{max_sessions}</{accent}> <white>· всего:</white> <{accent}>{total_sessions}</{accent}>"
+    - "  <white>Среднее время:</white> <{accent}>{avg_ms} мс</{accent}> <white>· клиентов с модом:</white> <{accent}>{modded_players}</{accent}>"
+    - ""
+
+  status-detail-line: "  <white>Детали:</white> <{accent}>{detail}</{accent}>"
+
+  # Short plain-text reasons sent inside ErrorPacket for the client's mic_error hover tooltip (no MiniMessage tags).
+  errors:
+    disabled: "Серверный ASR отключён"
+    no-permission: "Нет права sqdasr.use"
+    cooldown: "Подождите {seconds} сек."
+    busy: "Сервер ASR занят ({active}/{max})"
+    rate-limited: "Слишком частые аудио-пакеты"
+    max-duration: "Превышена макс. длительность ({seconds} сек.)"
+    unsupported-protocol: "Устаревшая версия мода sqdasr"
+    unsupported-codec: "Неподдерживаемый аудио-кодек"
+    bad-audio: "Ошибка декодирования аудио"
+    backend-unavailable: "Провайдер ASR недоступен"
+    session-timeout: "Превышено время ожидания распознавания"
+    internal: "Внутренняя ошибка ASR"
