@@ -129,29 +129,49 @@ class TinyAsrProvider(
 
         // 3. Launch managed worker subprocess
         try {
-            val cmd = listOf(
-                binary.absolutePath,
-                "--bind", "${config.host}:${config.port}",
-                "--model", modelFile.absolutePath,
-                "--vad", vadFile.absolutePath,
-                "--threads", config.threads.toString(),
-                "--beam", config.beam.toString(),
-                "--lang", defaultLanguage,
-            )
+            val cmd = buildList {
+                add(binary.absolutePath)
+                add("--bind"); add("${config.host}:${config.port}")
+                add("--model"); add(modelFile.absolutePath)
+                add("--vad"); add(vadFile.absolutePath)
+                add("--threads"); add(config.threads.toString())
+                add("--beam"); add(config.beam.toString())
+                add("--lang"); add(defaultLanguage)
+                if (config.debugLogging) {
+                    add("--verbose")
+                }
+            }
             logger.info("Starting managed TinyASR worker: ${binary.name} (${modelFile.name}, threads=${config.threads}, beam=${config.beam})")
             val proc = ProcessBuilder(cmd)
                 .directory(dataFolder)
-                .redirectErrorStream(true)
                 .start()
             managedProcess = proc
 
-            // Drain process output continuously so stdout buffer never blocks.
+            // Drain worker stderr continuously and always forward real errors as warnings.
+            Thread(
+                {
+                    BufferedReader(InputStreamReader(proc.errorStream, StandardCharsets.UTF_8)).use { reader ->
+                        var line = reader.readLine()
+                        while (line != null) {
+                            if (line.isNotBlank()) {
+                                logger.warning("[TinyASR] $line")
+                            }
+                            line = reader.readLine()
+                        }
+                    }
+                },
+                "sqdasr-tinyasr-stderr",
+            ).apply { isDaemon = true }.start()
+
+            // Drain worker stdout continuously so the pipe buffer never blocks; only log when debug-logging is enabled.
             Thread(
                 {
                     BufferedReader(InputStreamReader(proc.inputStream, StandardCharsets.UTF_8)).use { reader ->
                         var line = reader.readLine()
                         while (line != null) {
-                            logger.info("[TinyASR] $line")
+                            if (config.debugLogging && line.isNotBlank()) {
+                                logger.info("[TinyASR] $line")
+                            }
                             line = reader.readLine()
                         }
                     }

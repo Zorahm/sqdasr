@@ -22,6 +22,7 @@ struct Config {
     threads: usize,
     beam: usize,
     default_lang: String,
+    verbose: bool,
 }
 
 fn parse_args() -> Config {
@@ -35,6 +36,7 @@ fn parse_args() -> Config {
         threads: default_threads,
         beam: tinyasr::DEFAULT_BEAM,
         default_lang: "ru".to_string(),
+        verbose: false,
     };
 
     let mut args = env::args().skip(1);
@@ -74,6 +76,9 @@ fn parse_args() -> Config {
                     cfg.default_lang = v;
                 }
             }
+            "--verbose" | "-v" => {
+                cfg.verbose = true;
+            }
             "--help" | "-h" => {
                 println!(
                     "sqdasr-worker — TelegramMessenger/TinyASR streaming worker for sqdasr\n\
@@ -83,7 +88,8 @@ fn parse_args() -> Config {
                      --vad <path>            Path to silero_vad.onnx[.gz] (auto-detects models/silero_vad.onnx[.gz])\n  \
                      --threads <n>           Inference threads (default: {default_threads})\n  \
                      --beam <n>              Full-context beam width (default: 4)\n  \
-                     --lang <code>           Fallback language code (default: ru)"
+                     --lang <code>           Fallback language code (default: ru)\n  \
+                     --verbose, -v           Log per-connection and per-session events to stdout"
                 );
                 std::process::exit(0);
             }
@@ -207,13 +213,16 @@ fn handle_client(
     models: Arc<Models>,
     beam: usize,
     default_lang: String,
+    verbose: bool,
 ) {
     let peer = stream
         .peer_addr()
         .map(|a| a.to_string())
         .unwrap_or_else(|_| "unknown".to_string());
     let _ = stream.set_nodelay(true);
-    println!("[sqdasr-worker] Client connected: {peer}");
+    if verbose {
+        println!("[sqdasr-worker] Client connected: {peer}");
+    }
 
     let mut active: Option<ActiveSession<'_>> = None;
 
@@ -265,9 +274,11 @@ fn handle_client(
                 } else {
                     AudioCodec::Opus16kMono
                 };
-                println!(
-                    "[sqdasr-worker] Handshake from client v{client_version} -> selected codec={codec:?}"
-                );
+                if verbose {
+                    println!(
+                        "[sqdasr-worker] Handshake from client v{client_version} -> selected codec={codec:?}"
+                    );
+                }
                 let langs: Vec<String> = models.langs().into_iter().map(str::to_string).collect();
                 let resolved_default = pick_language(&models, "", &default_lang);
                 let _ = send_packet(
@@ -338,10 +349,12 @@ fn handle_client(
                                 session.set_context_phrases(&refs, tinyasr::DEFAULT_CONTEXT_SCORE);
                             }
                         }
-                        println!(
-                            "[sqdasr-worker] Session #{session_id} started (lang={lang}, beam={beam}, hotwords={})",
-                            hotwords.len()
-                        );
+                        if verbose {
+                            println!(
+                                "[sqdasr-worker] Session #{session_id} started (lang={lang}, beam={beam}, hotwords={})",
+                                hotwords.len()
+                            );
+                        }
                         active = Some(ActiveSession {
                             session_id,
                             lang,
@@ -410,7 +423,9 @@ fn handle_client(
                                 sess.segment_counter += 1;
                                 sess.committed_any = true;
                                 sess.last_interim.clear();
-                                println!("[sqdasr-worker] #{session_id} COMMIT: {text}");
+                                if verbose {
+                                    println!("[sqdasr-worker] #{session_id} COMMIT: {text}");
+                                }
                                 let _ = send_packet(
                                     &mut stream,
                                     &S2CPacket::TranscriptUpdate {
@@ -484,16 +499,18 @@ fn handle_client(
                 }
 
                 let final_text = final_parts.join(" ");
-                let audio_sec = sess.pcm_samples_total as f64 / tinyasr::SAMPLE_RATE as f64;
-                let finish_ms = finish_start.elapsed().as_millis();
-                println!(
-                    "[sqdasr-worker] #{session_id} DONE (lang={}, audio={:.2}s, total={}ms, finish={}ms): \"{}\"",
-                    sess.lang,
-                    audio_sec,
-                    sess.started_at.elapsed().as_millis(),
-                    finish_ms,
-                    final_text
-                );
+                if verbose {
+                    let audio_sec = sess.pcm_samples_total as f64 / tinyasr::SAMPLE_RATE as f64;
+                    let finish_ms = finish_start.elapsed().as_millis();
+                    println!(
+                        "[sqdasr-worker] #{session_id} DONE (lang={}, audio={:.2}s, total={}ms, finish={}ms): \"{}\"",
+                        sess.lang,
+                        audio_sec,
+                        sess.started_at.elapsed().as_millis(),
+                        finish_ms,
+                        final_text
+                    );
+                }
 
                 sess.segment_counter += 1;
                 let _ = send_packet(
@@ -518,7 +535,9 @@ fn handle_client(
             C2SPacket::SessionCancel { session_id, reason } => {
                 if let Some(sess) = &active {
                     if sess.session_id == session_id {
-                        println!("[sqdasr-worker] #{session_id} cancelled ({reason})");
+                        if verbose {
+                            println!("[sqdasr-worker] #{session_id} cancelled ({reason})");
+                        }
                         active = None;
                     }
                 }
@@ -526,7 +545,9 @@ fn handle_client(
         }
     }
 
-    println!("[sqdasr-worker] Client disconnected: {peer}");
+    if verbose {
+        println!("[sqdasr-worker] Client disconnected: {peer}");
+    }
 }
 
 fn send_packet(stream: &mut TcpStream, packet: &S2CPacket) -> std::io::Result<()> {
@@ -615,7 +636,8 @@ fn main() {
                 let m = Arc::clone(&shared_models);
                 let beam = cfg.beam;
                 let lang = cfg.default_lang.clone();
-                thread::spawn(move || handle_client(stream, m, beam, lang));
+                let verbose = cfg.verbose;
+                thread::spawn(move || handle_client(stream, m, beam, lang, verbose));
             }
             Err(e) => {
                 eprintln!("[sqdasr-worker] Accept error: {e}");

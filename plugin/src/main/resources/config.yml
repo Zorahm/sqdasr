@@ -36,6 +36,8 @@ providers:
     beam: 4
     connect-timeout-ms: 1500
     finish-timeout-ms: 8000
+    # Forward verbose worker stdout logs to the server console (worker stderr errors are always logged).
+    debug-logging: false
 
   # Universal OpenAI-compatible /v1/audio/transcriptions REST adapter
   # (whisper.cpp server, faster-whisper-server, GigaAM HTTP wrappers, OpenAI API, etc.).

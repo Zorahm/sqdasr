@@ -20,6 +20,7 @@ data class TinyAsrProviderConfig(
     val beam: Int,
     val connectTimeoutMs: Int,
     val finishTimeoutMs: Int,
+    val debugLogging: Boolean = false,
 )
 
 data class OpenAiHttpProviderConfig(
@@ -38,6 +39,7 @@ data class WebSocketProviderConfig(
     val authHeader: String,
     val connectTimeoutMs: Int,
     val finishTimeoutMs: Int,
+    val debugLogging: Boolean = false,
 )
 
 data class DictionaryConfig(
@@ -117,6 +119,7 @@ class PluginConfig(private var raw: FileConfiguration) {
             beam = config.getInt("providers.tinyasr.beam", 4).coerceIn(1, 8),
             connectTimeoutMs = config.getInt("providers.tinyasr.connect-timeout-ms", 1_500).coerceIn(200, 15_000),
             finishTimeoutMs = config.getInt("providers.tinyasr.finish-timeout-ms", 8_000).coerceIn(1_000, 60_000),
+            debugLogging = config.getBoolean("providers.tinyasr.debug-logging", false),
         )
 
         openAiHttp = OpenAiHttpProviderConfig(

@@ -97,6 +97,7 @@ class SqdAsrPluginComponentsTest {
 
         val yaml = YamlConfiguration.loadConfiguration(InputStreamReader(rawText.byteInputStream(), StandardCharsets.UTF_8))
         val cfg = PluginConfig(yaml)
+        assertFalse(cfg.tinyAsr.debugLogging, "providers.tinyasr.debug-logging should be disabled by default")
         val msgs = MessageManager(yaml, cfg)
 
         // Single-line chat reply auto-prepends prefix when enabled
